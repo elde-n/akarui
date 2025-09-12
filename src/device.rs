@@ -39,14 +39,14 @@ impl Device {
             .devices
             .iter_mut()
             .filter(|x| x.name == self.name)
-            .last();
+            .next_back();
 
         if let Some(device) = device {
-            device.brightness = percentage as u8
+            device.brightness = percentage
         } else {
             config.devices.push(config::Device {
                 name: self.name.clone(),
-                brightness: percentage as u8,
+                brightness: percentage,
             })
         }
 
