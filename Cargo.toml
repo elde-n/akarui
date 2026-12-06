@@ -4,13 +4,13 @@ readme = "README.md"
 description = "A lightweight screen backlight tool for linux"
 repository = "https://github.com/elde-n/akarui"
 
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 license = "GPL-3.0-only"
 
 [[bin]]
 name = "akarui"
-path = "src/bin/main.rs"
+path = "src/bin/akarui/main.rs"
 required-features = ["cli"]
 
 [features]
