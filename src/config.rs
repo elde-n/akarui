@@ -1,12 +1,12 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Default, Serialize, Deserialize)]
-pub(crate) struct Device {
-    pub(crate) name: String,
-    pub(crate) brightness: u8,
+pub struct Device {
+    pub name: String,
+    pub brightness: u8,
 }
 
 #[derive(Default, Serialize, Deserialize)]
-pub(crate) struct Config {
-    pub(crate) devices: Vec<Device>,
+pub struct Config {
+    pub devices: Vec<Device>,
 }

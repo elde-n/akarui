@@ -1,45 +1,37 @@
 use std::path::{Path, PathBuf};
 
+use crate::Error;
 use crate::config::{self, Config};
 
-const DEVICE_PATH: &str = "/sys/class/backlight/";
+pub(crate) const DEFAULT_LED_DEVICES_PATH: &str = "/sys/class/leds/";
+pub(crate) const DEFAULT_BACKLIGHT_DEVICES_PATH: &str = "/sys/class/backlight/";
 
 #[derive(Clone, Debug)]
-pub(crate) struct Device {
-    pub(crate) name: String,
-    pub(crate) path: PathBuf,
+pub struct Device {
+    pub name: String,
+    pub path: PathBuf,
 }
 
 impl Device {
-    fn new(path: &Path) -> Self {
-        let name = path.file_name().unwrap();
-        Self {
+    pub(crate) fn new(path: &Path) -> Result<Self, Error> {
+        let name = path.file_name().ok_or(Error::InvalidPath)?;
+        Ok(Self {
             name: name.to_string_lossy().to_string(),
             path: path.to_path_buf(),
-        }
+        })
     }
 
     /// Set the brightness value as percentagee
-    pub(crate) fn set_brightness(&self, value: u8) {
-        let result = std::fs::read_to_string(self.path.join("max_brightness"));
-        let max_brightness = result
-            .expect("Failed to read max_brightness value")
-            .trim()
-            .parse::<f32>()
-            .expect("Failed to parse max_brightness");
+    pub fn set_brightness(&self, value: u8) -> Result<(), Error> {
+        let result = std::fs::read_to_string(self.path.join("max_brightness"))?;
+        let max_brightness = result.trim().parse::<f32>()?;
 
         let percentage = value.clamp(0, 100);
         let value = ((percentage as f32 / 100.0) * max_brightness).round() as u32;
-        std::fs::write(self.path.join("brightness"), value.to_string())
-            .expect("Failed to write brightness");
+        std::fs::write(self.path.join("brightness"), value.to_string())?;
 
-        let mut config: Config = confy::load(env!("CARGO_PKG_NAME"), Some("config")).unwrap();
-
-        let device = config
-            .devices
-            .iter_mut()
-            .filter(|x| x.name == self.name)
-            .next_back();
+        let mut config: Config = confy::load(env!("CARGO_PKG_NAME"), Some("config"))?;
+        let device = config.devices.iter_mut().rfind(|x| x.name == self.name);
 
         if let Some(device) = device {
             device.brightness = percentage
@@ -50,58 +42,20 @@ impl Device {
             })
         }
 
-        confy::store(env!("CARGO_PKG_NAME"), Some("config"), config)
-            .expect("Failed to write backlight to config");
+        confy::store(env!("CARGO_PKG_NAME"), Some("config"), config)?;
+
+        Ok(())
     }
 
     /// Returns the brightness value as percentage
-    pub(crate) fn get_brightness(&self) -> u8 {
-        let result = std::fs::read_to_string(self.path.join("brightness"));
-        let brightness = result
-            .expect("Failed to read brightness value")
+    pub fn brightness(&self) -> Result<u8, Error> {
+        let brightness = std::fs::read_to_string(self.path.join("brightness"))?
             .trim()
-            .parse::<f32>()
-            .expect("Failed to parse brightness");
+            .parse::<f32>()?;
 
-        let result = std::fs::read_to_string(self.path.join("max_brightness"));
-        let max_brightness = result
-            .expect("Failed to read max_brightness value")
+        let max_brightness = std::fs::read_to_string(self.path.join("max_brightness"))?
             .trim()
-            .parse::<f32>()
-            .expect("Failed to parse max_brightness");
-
-        ((brightness / max_brightness) * 100.0).round() as u8
+            .parse::<f32>()?;
+        Ok(((brightness / max_brightness) * 100.0).round() as u8)
     }
-}
-
-pub(crate) fn find(name: Option<String>) -> Device {
-    let devices = list();
-    let device = if name.is_none() {
-        devices.first().expect("No devices found")
-    } else {
-        devices
-            .iter()
-            .map(|x| {
-                if Some(x.name.clone()) == name {
-                    Some(x)
-                } else {
-                    None
-                }
-            })
-            .next()
-            .expect("Device not found")
-            .expect("Device not found")
-    };
-
-    device.clone()
-}
-
-pub(crate) fn list() -> Vec<Device> {
-    let mut devices = Vec::new();
-    for device in std::fs::read_dir(DEVICE_PATH).expect("Missing device path") {
-        let link = device.unwrap();
-        devices.push(Device::new(link.path().as_path()))
-    }
-
-    devices
 }
